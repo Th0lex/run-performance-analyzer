@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Run Performance Analyzer</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #111827;
+      color: #f9fafb;
+      font-family: system-ui, sans-serif;
+    }
+
+    header {
+      padding: 24px 20px;
+      background: #1f2937;
+      border-bottom: 1px solid #374151;
+    }
+
+    header h1 {
+      font-size: 22px;
+      margin: 0 0 6px;
+    }
+
+    header p {
+      color: #9ca3af;
+      margin: 0;
+      font-size: 13px;
+    }
+
+    main {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      margin: 28px 0 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+    }
+
+    .card p {
+      margin: 0;
+      color: #9ca3af;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .status {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: #374151;
+      color: #d1d5db;
+      font-size: 11px;
+    }
+
+    .notice {
+      margin-top: 24px;
+      padding: 16px;
+      border-left: 3px solid #60a5fa;
+      background: #1f2937;
+      border-radius: 6px;
+      color: #d1d5db;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    footer {
+      padding: 24px 20px;
+      text-align: center;
+      color: #6b7280;
+      font-size: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Run Performance Analyzer</h1>
+    <p>Ton laboratoire personnel de performance sportive</p>
+  </header>
+
+  <main>
+    <h2 class="section-title">Tableau de bord</h2>
+
+    <div class="grid">
+      <section class="card">
+        <h3>🏃 Course à pied</h3>
+        <p>Entraînements, compétitions, seuils et progression.</p>
+        <span class="status">En préparation</span>
+      </section>
+
+      <section class="card">
+        <h3>🚴 Vélo</h3>
+        <p>Vélo intérieur, home trainer et vélo extérieur.</p>
+        <span class="status">En préparation</span>
+      </section>
+
+      <section class="card">
+        <h3>🏋️ Renforcement</h3>
+        <p>Exercices, charges et évolution musculaire.</p>
+        <span class="status">En préparation</span>
+      </section>
+    </div>
+
+    <h2 class="section-title">Analyse et progression</h2>
+
+    <div class="grid">
+      <section class="card">
+        <h3>📊 Activités</h3>
+        <p>Historique et fiches détaillées de tes séances.</p>
+        <span class="status">En préparation</span>
+      </section>
+
+      <section class="card">
+        <h3>📅 Bilans</h3>
+        <p>Suivi hebdomadaire et mensuel de ta progression.</p>
+        <span class="status">En préparation</span>
+      </section>
+
+      <section class="card">
+        <h3>🎯 Programmation</h3>
+        <p>Propositions de séances et de cycles personnalisés.</p>
+        <span class="status">En préparation</span>
+      </section>
+    </div>
+
+    <div class="notice">
+      <strong>Confidentialité</strong><br>
+      Cette application est conçue pour conserver les données
+      sportives localement sur ton appareil. Aucun import de
+      données personnelles n'est encore activé dans cette version.
+    </div>
+  </main>
+
+  <footer>
+    Run Performance Analyzer · Version 0.1 · Projet personnel
+  </footer>
+</body>
+</html>
+
+HTML
