@@ -1,0 +1,13 @@
+
+{
+  "name": "Run Performance Analyzer",
+  "short_name": "Run Analyzer",
+  "description": "Analyse personnelle des entraînements et suivi de progression sportive.",
+  "lang": "fr",
+  "start_url": "/run-performance-analyzer/",
+  "scope": "/run-performance-analyzer/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220"
+}
