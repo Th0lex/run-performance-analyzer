@@ -1,5 +1,6 @@
 
-const CACHE_NAME = "run-analyzer-v1";
+const CACHE_NAME = "run-analyzer-v2";
+const APP_PREFIX = "/run-performance-analyzer/";
 
 const APP_FILES = [
   "/run-performance-analyzer/",
@@ -22,13 +23,15 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter(
+            (key) =>
+              key.startsWith("run-analyzer-") &&
+              key !== CACHE_NAME
+          )
           .map((key) => caches.delete(key))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -38,11 +41,18 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  if (url.origin !== self.location.origin) return;
+  if (
+    url.origin !== self.location.origin ||
+    !url.pathname.startsWith(APP_PREFIX)
+  ) {
+    return;
+  }
 
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      return cachedResponse || fetch(request);
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(request).then((cachedResponse) => {
+        return cachedResponse || fetch(request);
+      })
+    )
   );
 });
