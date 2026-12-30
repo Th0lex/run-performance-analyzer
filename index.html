@@ -5,10 +5,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
+<link rel="manifest" href="/run-performance-analyzer/manifest.json">
+<link rel="apple-touch-icon" href="/run-performance-analyzer/icon-192.png">
   <title>Run Performance Analyzer</title>
 
   <style>
     * { box-sizing: border-box; }
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register(
+        "/run-performance-analyzer/service-worker.js"
+      );
+    });
+  }
+</script>
 
     body {
       margin: 0;
