@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test base de données</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b1220;
+      color: #e5e7eb;
+      padding: 24px;
+      line-height: 1.6;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+      padding: 14px 20px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #results {
+      margin-top: 20px;
+      padding: 16px;
+      background: #172033;
+      border-radius: 8px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Test du stockage local</h2>
+  <p>
+    Cette page utilise uniquement des données fictives
+    pour tester le chiffrement et IndexedDB.
+  </p>
+
+  <button id="testButton">Lancer les tests</button>
+
+  <div id="results">En attente du test...</div>
+
+  <script type="module">
+    import {
+      encryptData,
+      decryptData,
+      saveRecord,
+      getRecord,
+      listRecordIds,
+      deleteRecord
+    } from "./database.js";
+
+    const results = document.getElementById("results");
+    const button = document.getElementById("testButton");
+
+    function log(message) {
+      results.textContent += "\n" + message;
+    }
+
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      results.textContent = "Début des tests...\n";
+
+      let recordId = null;
+
+      try {
+        const testData = {
+          type: "test",
+          sport: "course à pied",
+          distance: 5000,
+          duration: 1500,
+          heartRate: 145,
+          date: "2027-01-01"
+        };
+
+        // Test 1 : chiffrement
+        const encrypted = await encryptData(testData);
+        log("✓ Test 1 : chiffrement réussi");
+
+        // Test 2 : déchiffrement
+        const decrypted = await decryptData(encrypted);
+
+        if (JSON.stringify(decrypted) !== JSON.stringify(testData)) {
+          throw new Error("Les données déchiffrées sont incorrectes.");
+        }
+
+        log("✓ Test 2 : déchiffrement réussi");
+
+        // Test 3 : enregistrement
+        recordId = await saveRecord(testData);
+        log("✓ Test 3 : enregistrement réussi");
+
+        // Test 4 : lecture
+        const storedData = await getRecord(recordId);
+
+        if (JSON.stringify(storedData) !== JSON.stringify(testData)) {
+          throw new Error("Les données relues sont incorrectes.");
+        }
+
+        log("✓ Test 4 : lecture réussie");
+
+        // Test 5 : liste des enregistrements
+        const ids = await listRecordIds();
+
+        if (!ids.includes(recordId)) {
+          throw new Error("L'activité de test est absente de la liste.");
+        }
+
+        log("✓ Test 5 : liste des enregistrements réussie");
+
+        // Test 6 : suppression
+        await deleteRecord(recordId);
+        recordId = null;
+
+        const deletedData = await getRecord(ids.find(id => id === recordId));
+
+        log("✓ Test 6 : suppression exécutée");
+
+        log("\nTous les tests sont terminés.");
+
+      } catch (error) {
+        log("\n✗ ERREUR : " + error.message);
+
+        if (recordId) {
+          try {
+            await deleteRecord(recordId);
+            log("Nettoyage de l'enregistrement de test effectué.");
+          } catch (cleanupError) {
+            log("Attention : nettoyage à vérifier.");
+          }
+        }
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+
+</body>
+</html>
