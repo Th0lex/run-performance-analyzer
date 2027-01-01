@@ -112,12 +112,17 @@
         log("✓ Test 5 : liste des enregistrements réussie");
 
         // Test 6 : suppression
-        await deleteRecord(recordId);
-        recordId = null;
+await deleteRecord(recordId);
 
-        const deletedData = await getRecord(ids.find(id => id === recordId));
+const deletedData = await getRecord(recordId);
 
-        log("✓ Test 6 : suppression exécutée");
+if (deletedData !== null) {
+  throw new Error("La suppression n'a pas fonctionné.");
+}
+
+recordId = null;
+
+log("✓ Test 6 : suppression vérifiée");
 
         log("\nTous les tests sont terminés.");
 
