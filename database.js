@@ -1,9 +1,9 @@
 
 /*
  * Run Performance Analyzer
- * Module de stockage local et de chiffrement
+ * Stockage local et chiffrement
  *
- * Version initiale : 1.0
+ * Version : 1.1
  * Stockage : IndexedDB
  * Chiffrement : AES-256-GCM
  */
@@ -14,16 +14,17 @@ const DB_VERSION = 1;
 const RECORDS_STORE = "records";
 const KEYS_STORE = "keys";
 
-// Vérifie que le navigateur dispose des fonctions cryptographiques.
 function checkCryptoSupport() {
-  if (!globalThis.crypto?.subtle || !globalThis.crypto?.getRandomValues) {
+  if (
+    !globalThis.crypto?.subtle ||
+    !globalThis.crypto?.getRandomValues
+  ) {
     throw new Error(
-      "Le chiffrement nécessite un navigateur compatible et une connexion sécurisée HTTPS."
+      "Le chiffrement nécessite un navigateur compatible et une connexion HTTPS."
     );
   }
 }
 
-// Ouvre ou crée la base de données.
 export function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -44,12 +45,49 @@ export function openDatabase() {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+
+      db.onversionchange = () => db.close();
+
+      resolve(db);
+    };
+
     request.onerror = () => reject(request.error);
   });
 }
 
-// Crée une clé AES-256 si aucune clé n'existe.
+// Récupère une clé existante sans en créer une nouvelle.
+export async function loadEncryptionKey() {
+  checkCryptoSupport();
+
+  const db = await openDatabase();
+
+  try {
+    const key = await new Promise((resolve, reject) => {
+      const transaction = db.transaction(KEYS_STORE, "readonly");
+      const request = transaction.objectStore(KEYS_STORE).get("main");
+
+      request.onsuccess = () => {
+        resolve(request.result?.key || null);
+      };
+
+      request.onerror = () => reject(request.error);
+    });
+
+    if (!key) {
+      throw new Error(
+        "Clé de chiffrement introuvable. Aucune nouvelle clé n'a été créée. Les données existantes doivent être récupérées avant toute initialisation."
+      );
+    }
+
+    return key;
+  } finally {
+    db.close();
+  }
+}
+
+// Crée une clé uniquement si aucune clé n'existe.
 export async function getEncryptionKey() {
   checkCryptoSupport();
 
@@ -60,7 +98,10 @@ export async function getEncryptionKey() {
       const transaction = db.transaction(KEYS_STORE, "readonly");
       const request = transaction.objectStore(KEYS_STORE).get("main");
 
-      request.onsuccess = () => resolve(request.result?.key || null);
+      request.onsuccess = () => {
+        resolve(request.result?.key || null);
+      };
+
       request.onerror = () => reject(request.error);
     });
 
@@ -77,7 +118,7 @@ export async function getEncryptionKey() {
       ["encrypt", "decrypt"]
     );
 
-    await new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const transaction = db.transaction(KEYS_STORE, "readwrite");
       const store = transaction.objectStore(KEYS_STORE);
 
@@ -86,13 +127,21 @@ export async function getEncryptionKey() {
         key: newKey
       });
 
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-      transaction.onabort = () =>
-        reject(transaction.error || new Error("Échec du stockage de la clé."));
-    });
+      transaction.oncomplete = async () => {
+        resolve(newKey);
+      };
 
-    return newKey;
+      transaction.onerror = () => {
+        reject(transaction.error);
+      };
+
+      transaction.onabort = () => {
+        reject(
+          transaction.error ||
+          new Error("Échec de création de la clé.")
+        );
+      };
+    });
   } finally {
     db.close();
   }
@@ -124,11 +173,19 @@ export async function encryptData(data) {
   };
 }
 
-// Déchiffre une donnée précédemment chiffrée.
+// Déchiffre uniquement avec une clé déjà existante.
 export async function decryptData(encryptedData) {
   checkCryptoSupport();
 
-  const key = await getEncryptionKey();
+  if (
+    !encryptedData ||
+    !Array.isArray(encryptedData.iv) ||
+    !Array.isArray(encryptedData.ciphertext)
+  ) {
+    throw new Error("Données chiffrées invalides.");
+  }
+
+  const key = await loadEncryptionKey();
 
   const decrypted = await crypto.subtle.decrypt(
     {
@@ -144,7 +201,7 @@ export async function decryptData(encryptedData) {
   return JSON.parse(decodedData);
 }
 
-// Enregistre une donnée chiffrée dans IndexedDB.
+// Enregistre une donnée chiffrée.
 export async function saveRecord(data) {
   const encryptedData = await encryptData(data);
   const db = await openDatabase();
@@ -161,9 +218,15 @@ export async function saveRecord(data) {
       });
 
       transaction.oncomplete = () => resolve();
+
       transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () =>
-        reject(transaction.error || new Error("Échec de l'enregistrement."));
+
+      transaction.onabort = () => {
+        reject(
+          transaction.error ||
+          new Error("Échec de l'enregistrement.")
+        );
+      };
     });
 
     return id;
@@ -172,7 +235,7 @@ export async function saveRecord(data) {
   }
 }
 
-// Récupère et déchiffre une donnée par son identifiant.
+// Récupère et déchiffre une donnée.
 export async function getRecord(id) {
   const db = await openDatabase();
 
@@ -222,8 +285,13 @@ export async function deleteRecord(id) {
 
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () =>
-        reject(transaction.error || new Error("Échec de la suppression."));
+
+      transaction.onabort = () => {
+        reject(
+          transaction.error ||
+          new Error("Échec de la suppression.")
+        );
+      };
     });
   } finally {
     db.close();
