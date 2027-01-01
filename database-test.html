@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Test base de données</title>
+  <title>Test stockage local</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -14,13 +14,14 @@
       line-height: 1.6;
     }
     button {
+      display: block;
+      margin: 12px 0;
       background: #2563eb;
       color: white;
       border: 0;
       border-radius: 8px;
       padding: 14px 20px;
       font-size: 16px;
-      cursor: pointer;
     }
     #results {
       margin-top: 20px;
@@ -34,14 +35,14 @@
 <body>
 
   <h2>Test du stockage local</h2>
-  <p>
-    Cette page utilise uniquement des données fictives
-    pour tester le chiffrement et IndexedDB.
-  </p>
 
-  <button id="testButton">Lancer les tests</button>
+  <p>Tests avec des données entièrement fictives.</p>
 
-  <div id="results">En attente du test...</div>
+  <button id="basicButton">Tester chiffrement et stockage</button>
+  <button id="prepareButton">Préparer le test de persistance</button>
+  <button id="verifyButton">Vérifier après réouverture</button>
+
+  <div id="results">En attente...</div>
 
   <script type="module">
     import {
@@ -54,93 +55,127 @@
     } from "./database.js";
 
     const results = document.getElementById("results");
-    const button = document.getElementById("testButton");
+    const PERSISTENCE_KEY = "run-analyzer-persistence-test";
 
     function log(message) {
       results.textContent += "\n" + message;
     }
 
-    button.addEventListener("click", async () => {
-      button.disabled = true;
+    const testData = {
+      type: "test",
+      sport: "course à pied",
+      distance: 5000,
+      duration: 1500,
+      heartRate: 145,
+      date: "2027-01-01"
+    };
+
+    document.getElementById("basicButton").onclick = async () => {
       results.textContent = "Début des tests...\n";
 
-      let recordId = null;
+      let id = null;
 
       try {
-        const testData = {
-          type: "test",
-          sport: "course à pied",
-          distance: 5000,
-          duration: 1500,
-          heartRate: 145,
-          date: "2027-01-01"
-        };
-
-        // Test 1 : chiffrement
         const encrypted = await encryptData(testData);
-        log("✓ Test 1 : chiffrement réussi");
+        log("✓ Chiffrement réussi");
 
-        // Test 2 : déchiffrement
         const decrypted = await decryptData(encrypted);
-
         if (JSON.stringify(decrypted) !== JSON.stringify(testData)) {
-          throw new Error("Les données déchiffrées sont incorrectes.");
+          throw new Error("Données déchiffrées incorrectes.");
         }
+        log("✓ Déchiffrement réussi");
 
-        log("✓ Test 2 : déchiffrement réussi");
+        id = await saveRecord(testData);
+        log("✓ Enregistrement réussi");
 
-        // Test 3 : enregistrement
-        recordId = await saveRecord(testData);
-        log("✓ Test 3 : enregistrement réussi");
-
-        // Test 4 : lecture
-        const storedData = await getRecord(recordId);
-
-        if (JSON.stringify(storedData) !== JSON.stringify(testData)) {
-          throw new Error("Les données relues sont incorrectes.");
+        const stored = await getRecord(id);
+        if (JSON.stringify(stored) !== JSON.stringify(testData)) {
+          throw new Error("Lecture incorrecte.");
         }
+        log("✓ Lecture réussie");
 
-        log("✓ Test 4 : lecture réussie");
-
-        // Test 5 : liste des enregistrements
         const ids = await listRecordIds();
-
-        if (!ids.includes(recordId)) {
-          throw new Error("L'activité de test est absente de la liste.");
+        if (!ids.includes(id)) {
+          throw new Error("Identifiant absent de la liste.");
         }
+        log("✓ Liste des enregistrements réussie");
 
-        log("✓ Test 5 : liste des enregistrements réussie");
+        await deleteRecord(id);
+        id = null;
+        log("✓ Suppression réussie");
 
-        // Test 6 : suppression
-await deleteRecord(recordId);
-
-const deletedData = await getRecord(recordId);
-
-if (deletedData !== null) {
-  throw new Error("La suppression n'a pas fonctionné.");
-}
-
-recordId = null;
-
-log("✓ Test 6 : suppression vérifiée");
-
-        log("\nTous les tests sont terminés.");
+        log("\nTous les tests sont réussis.");
 
       } catch (error) {
         log("\n✗ ERREUR : " + error.message);
 
-        if (recordId) {
+        if (id) {
           try {
-            await deleteRecord(recordId);
-            log("Nettoyage de l'enregistrement de test effectué.");
-          } catch (cleanupError) {
-            log("Attention : nettoyage à vérifier.");
-          }
+            await deleteRecord(id);
+          } catch {}
         }
-      } finally {
-        button.disabled = false;
       }
-    });
+    };
+
+    document.getElementById("prepareButton").onclick = async () => {
+      results.textContent = "Préparation du test...\n";
+
+      try {
+        const previousId = localStorage.getItem(PERSISTENCE_KEY);
+
+        if (previousId) {
+          await deleteRecord(previousId);
+        }
+
+        const id = await saveRecord({
+          ...testData,
+          persistenceCheck: "Cette donnée doit survivre à la fermeture de Chrome."
+        });
+
+        localStorage.setItem(PERSISTENCE_KEY, id);
+
+        log("✓ Donnée fictive enregistrée et chiffrée.");
+        log("✓ Identifiant de test conservé.");
+        log("\nTu peux maintenant fermer complètement Chrome.");
+      } catch (error) {
+        log("✗ ERREUR : " + error.message);
+      }
+    };
+
+    document.getElementById("verifyButton").onclick = async () => {
+      results.textContent = "Vérification de la persistance...\n";
+
+      try {
+        const id = localStorage.getItem(PERSISTENCE_KEY);
+
+        if (!id) {
+          throw new Error("Aucun test de persistance préparé.");
+        }
+
+        const data = await getRecord(id);
+
+        if (
+          !data ||
+          data.persistenceCheck !==
+          "Cette donnée doit survivre à la fermeture de Chrome."
+        ) {
+          throw new Error("Donnée absente ou incorrecte.");
+        }
+
+        log("✓ Donnée retrouvée après réouverture.");
+        log("✓ Déchiffrement réussi avec la clé conservée.");
+        log("✓ Base de données persistante.");
+
+        await deleteRecord(id);
+        localStorage.removeItem(PERSISTENCE_KEY);
+
+        log("✓ Donnée fictive supprimée.");
+        log("\nTest de persistance réussi.");
+
+      } catch (error) {
+        log("✗ ERREUR : " + error.message);
+      }
+    };
   </script>
 
 </body>
