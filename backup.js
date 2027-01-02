@@ -126,11 +126,26 @@ export async function createBackupFile(password) {
   const encodedPayload = new TextEncoder().encode(
     JSON.stringify(payload)
   );
+  const encryptionMetadata = {
+    algorithm: "AES-256-GCM",
+    kdf: "PBKDF2-SHA-256",
+    iterations: PBKDF2_ITERATIONS,
+    salt: toBase64(salt),
+    iv: toBase64(iv)
+  };
 
+  const additionalData = new TextEncoder().encode(
+    JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      encryption: encryptionMetadata
+    })
+  );
   const encrypted = await crypto.subtle.encrypt(
     {
-      name: "AES-GCM",
-      iv
+  name: "AES-GCM",
+  iv,
+  additionalData
     },
     key,
     encodedPayload
@@ -139,13 +154,7 @@ export async function createBackupFile(password) {
   const backup = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
-    encryption: {
-      algorithm: "AES-256-GCM",
-      kdf: "PBKDF2-SHA-256",
-      iterations: PBKDF2_ITERATIONS,
-      salt: toBase64(salt),
-      iv: toBase64(iv)
-    },
+    encryption: encryptionMetadata,
     ciphertext: toBase64(
       new Uint8Array(encrypted)
     )
