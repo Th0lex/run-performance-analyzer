@@ -88,6 +88,7 @@ export async function loadEncryptionKey() {
 }
 
 // Crée une clé uniquement si aucune clé n'existe.
+// En cas de création concurrente, récupère la clé effectivement enregistrée.
 export async function getEncryptionKey() {
   checkCryptoSupport();
 
@@ -98,16 +99,11 @@ export async function getEncryptionKey() {
       const transaction = db.transaction(KEYS_STORE, "readonly");
       const request = transaction.objectStore(KEYS_STORE).get("main");
 
-      request.onsuccess = () => {
-        resolve(request.result?.key || null);
-      };
-
+      request.onsuccess = () => resolve(request.result?.key || null);
       request.onerror = () => reject(request.error);
     });
 
-    if (existingKey) {
-      return existingKey;
-    }
+    if (existingKey) return existingKey;
 
     const newKey = await crypto.subtle.generateKey(
       {
@@ -118,30 +114,36 @@ export async function getEncryptionKey() {
       ["encrypt", "decrypt"]
     );
 
-    return await new Promise((resolve, reject) => {
-      const transaction = db.transaction(KEYS_STORE, "readwrite");
-      const store = transaction.objectStore(KEYS_STORE);
+    try {
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction(KEYS_STORE, "readwrite");
 
-      const request = store.add({
-        id: "main",
-        key: newKey
+        transaction.objectStore(KEYS_STORE).add({
+          id: "main",
+          key: newKey
+        });
+
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(
+          transaction.error || new Error("Échec de création de la clé.")
+        );
       });
 
-      transaction.oncomplete = async () => {
-        resolve(newKey);
-      };
+      return newKey;
+    } catch (error) {
+      // Un autre appel a peut-être enregistré la clé entre-temps.
+      const storedKey = await new Promise((resolve, reject) => {
+        const transaction = db.transaction(KEYS_STORE, "readonly");
+        const request = transaction.objectStore(KEYS_STORE).get("main");
 
-      transaction.onerror = () => {
-        reject(transaction.error);
-      };
+        request.onsuccess = () => resolve(request.result?.key || null);
+        request.onerror = () => reject(request.error);
+      });
 
-      transaction.onabort = () => {
-        reject(
-          transaction.error ||
-          new Error("Échec de création de la clé.")
-        );
-      };
-    });
+      if (storedKey) return storedKey;
+      throw error;
+    }
   } finally {
     db.close();
   }
